@@ -15,7 +15,6 @@ Description: Predicts milk-to-plasma (M/P) ratios for drugs to estimate infant
     and pharmacokinetic equations.
 License: MIT + file LICENSE
 Encoding: UTF-8
-LazyData: true
 Imports:
     reticulate,
     stats,
