@@ -37,13 +37,17 @@ This function will:
     \strong{prebuilt wheels only} (no C++ compiler needed)
   \item Install \code{torch-geometric==2.0.1}, \code{molvs} and
     \code{svgutils} via pip
-  \item Install pkasolver directly from its GitHub repository (it declares
-    no dependencies of its own, which is why all of the above are listed
-    explicitly)
+  \item Install pkasolver from its GitHub repository, pinned to commit
+    a6ec86e. This needs \strong{git} to be installed (checked at the start).
+    pkasolver declares no dependencies of its own, which is why all of the
+    above are listed explicitly.
 }
 
-This is a multi-gigabyte download and can take 10-20 minutes. It is
-deliberately **not** run automatically when the package loads -- call it
+Requirements: an internet connection and git (https://git-scm.com). conda
+is installed automatically if it is missing.
+
+This is a multi gigabyte download and can take 10-20 minutes. It is
+deliberately **not** run automatically when the package loads : call it
 explicitly, once, before your first `extract_pka()` call.
 
 If the final check fails, restart R and run

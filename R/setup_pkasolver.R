@@ -25,13 +25,17 @@
 #'     \strong{prebuilt wheels only} (no C++ compiler needed)
 #'   \item Install \code{torch-geometric==2.0.1}, \code{molvs} and
 #'     \code{svgutils} via pip
-#'   \item Install pkasolver directly from its GitHub repository (it declares
-#'     no dependencies of its own, which is why all of the above are listed
-#'     explicitly)
+#'   \item Install pkasolver from its GitHub repository, pinned to commit
+#'     a6ec86e. This needs \strong{git} to be installed (checked at the start).
+#'     pkasolver declares no dependencies of its own, which is why all of the
+#'     above are listed explicitly.
 #' }
 #'
-#' This is a multi-gigabyte download and can take 10-20 minutes. It is
-#' deliberately **not** run automatically when the package loads -- call it
+#' Requirements: an internet connection and git (https://git-scm.com). conda
+#' is installed automatically if it is missing.
+#'
+#' This is a multi gigabyte download and can take 10-20 minutes. It is
+#' deliberately **not** run automatically when the package loads : call it
 #' explicitly, once, before your first `extract_pka()` call.
 #'
 #' If the final check fails, restart R and run
@@ -47,7 +51,7 @@
 #' }
 setup_pkasolver <- function(envname = "pka_prediction", force = FALSE) {
 
-  # Versions are pinned so that every machine gets the same, known-good stack.
+  # Versions are pinned so that every machine gets the same, tested and working stack.
   # torch-scatter / torch-sparse have no PyPI wheels on Windows, so they come
   # from the PyTorch Geometric wheel index, which is keyed by the torch
   # minor version (2.3.x -> "torch-2.3.0").
@@ -56,9 +60,27 @@ setup_pkasolver <- function(envname = "pka_prediction", force = FALSE) {
   torchaudio_version  <- "2.3.1"
   pyg_wheel_index     <- "https://data.pyg.org/whl/torch-2.3.0+cpu.html"
 
-  conda <- tryCatch(reticulate::conda_binary(), error = function(e) NULL)
+  # pkasolver is pinned to a fixed commit instead of "whatever is newest".
+
+  pkasolver_commit <- "a6ec86e0337474efc9a6797b5a6374e6961a2748"
+  pkasolver_git    <- paste0("git+https://github.com/mayrf/pkasolver.git@", pkasolver_commit)
+
+  # pkasolver is installed straight from GitHub, which needs the command line
+  # tool git. Check now, so a missing git is reported immediately rather than
+  # after 10-20 minutes of downloads at step 6.
+  if (!nzchar(Sys.which("git"))) {
+    stop(
+      "git was not found on this computer, and setup_pkasolver() needs it to ",
+      "download pkasolver.\n",
+      "Install git from https://git-scm.com, restart R, and run ",
+      "setup_pkasolver() again.",
+      call. = FALSE
+    )
+  }
+
+  conda <-tryCatch(reticulate::conda_binary(), error = function(e) NULL)
   if (is.null(conda)) {
-    message("No conda installation found -- installing Miniconda via reticulate...")
+    message("No conda installation found : installing Miniconda via reticulate...")
     reticulate::install_miniconda()
     conda <- reticulate::conda_binary()
   }
@@ -150,11 +172,21 @@ setup_pkasolver <- function(envname = "pka_prediction", force = FALSE) {
     pip      = TRUE,
     conda    = conda
   )
-  reticulate::conda_install(
-    envname  = envname,
-    packages = "git+https://github.com/mayrf/pkasolver.git",
-    pip      = TRUE,
-    conda    = conda
+  tryCatch(
+    reticulate::conda_install(
+      envname  = envname,
+      packages = pkasolver_git,
+      pip      = TRUE,
+      conda    = conda
+    ),
+    error = function(e) {
+      stop(
+        "Could not install pkasolver (pinned to commit ",
+        substr(pkasolver_commit, 1, 7), ").\n",
+        "Original error: ", conditionMessage(e),
+        call. = FALSE
+      )
+    }
   )
 
   message("Verifying installation...")
@@ -231,6 +263,7 @@ check_pkasolver_installed <- function(envname = "pka_prediction") {
       delay_load = FALSE
     )
 
+    # caffeine, as a common smoke test compound
     result <- NULL
     reticulate::py_capture_output({
       result <- pka_mod$extract_relevant_pka("CN1C=NC2=C1C(=O)N(C)C(=O)N2C")
