@@ -3,7 +3,7 @@
 #' Takes the feature table from [extract_mp_features()] (after any manual
 #' edits) and returns one M/P prediction per method:
 #'
-#' * `ML` - XGBoost model trained on the M/P dataset
+#' * `XGBoost` - XGBoost model trained on the M/P dataset
 #' * `Phase_Distribution` - phase distribution model
 #' * `Log_PD` - log-transformed phase distribution model
 #' * `Koshimichi` - clearance-ratio model (Cl_sec / Cl_re)
@@ -16,7 +16,7 @@
 #'   Needs the columns `MW`, `LogP`, `PSA`, `HBD`, `HBA`, `pKa_acid`,
 #'   `pKa_base`, `Fu`, `Type`, `LogD74` and `BDDCS_class`. Missing values
 #'   (`NA`) are allowed.
-#' @return A data frame with `Drug`, `MuPu`, the five predictions and `notes`.
+#' @return A data frame with `Drug`, the five predictions and `notes`.
 #' @examples
 #' \dontrun{
 #' feats <- extract_mp_features("aspirin")
@@ -24,6 +24,18 @@
 #' }
 #' @export
 predict_mp <- function(table) {
+  full <- predict_mp_full(table)
+  full[, setdiff(names(full), "MuPu"), drop = FALSE]
+}
+
+#' Same as predict_mp(), but also keeps the intermediate `MuPu` column
+#'
+#' Internal. Mu/Pu is needed by several of the models but is not part of the
+#' public output; the tests use this version to check it against the
+#' reference implementation.
+#' @noRd
+predict_mp_full <- function(table) {
+
   if (!is.data.frame(table) || nrow(table) == 0) {
     stop("`table` must be a data frame with at least one row, ",
          "as returned by extract_mp_features().", call. = FALSE)
@@ -57,7 +69,7 @@ predict_mp <- function(table) {
   out <- data.frame(
     Drug = if ("Drug" %in% names(table)) as.character(table$Drug) else NA_character_,
     MuPu = mech$MuPu,
-    ML = predict_ml(x),
+    XGBoost = predict_ml(x),
     Phase_Distribution = mp_phase_distribution(x, mech),
     Log_PD = mp_log_pd(x, mech),
     Koshimichi = mp_koshimichi(x, mech),
@@ -290,7 +302,7 @@ build_notes <- function(x, out, bad_fu) {
     if (any(is.na(x[i, c("MW", "LogP", "PSA", "HBD", "LogD74")]))) {
       n <- c(n, "MW/LogP/PSA/HBD/LogD74 missing: some methods not computed")
     }
-    if (is.na(x$BDDCS[i])) n <- c(n, "BDDCS class unknown (ML uses its default branch)")
+    if (is.na(x$BDDCS[i])) n <- c(n, "BDDCS class unknown (XGBoost uses its default branch)")
     if (length(n) == 0) NA_character_ else paste(n, collapse = "; ")
   }, character(1))
 }

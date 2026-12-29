@@ -13,14 +13,14 @@ Needs the columns `MW`, `LogP`, `PSA`, `HBD`, `HBA`, `pKa_acid`,
 (`NA`) are allowed.}
 }
 \value{
-A data frame with `Drug`, `MuPu`, the five predictions and `notes`.
+A data frame with `Drug`, the five predictions and `notes`.
 }
 \description{
 Takes the feature table from [extract_mp_features()] (after any manual
 edits) and returns one M/P prediction per method:
 }
 \details{
-* `ML` - XGBoost model trained on the M/P dataset
+* `XGBoost` - XGBoost model trained on the M/P dataset
 * `Phase_Distribution` - phase distribution model
 * `Log_PD` - log-transformed phase distribution model
 * `Koshimichi` - clearance-ratio model (Cl_sec / Cl_re)
