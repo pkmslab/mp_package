@@ -10,8 +10,8 @@
 #' @param envname Name of the conda environment to create.
 #'   Defaults to \code{"pka_prediction"}.
 #' @param force If `TRUE`, remove and recreate the environment even if it
-#'   already exists. Defaults to `FALSE`.
-#'
+#'   already exists. Only needed to repair a broken or outdated environment;
+#'   a normal first-time setup does not need it. Defaults to `FALSE`.
 #' @details
 #' This function will:
 #' \enumerate{
@@ -95,7 +95,7 @@ setup_pkasolver <- function(envname = "pka_prediction", force = FALSE) {
       message("Removing existing environment '", envname, "'...")
       reticulate::conda_remove(envname, conda = conda)
     } else {
-      message("Environment '", envname, "' already exists. Use force = TRUE to recreate it.")
+      message("The Python environment '", envname, "' is already set up. Nothing to do.")
       return(invisible(envname))
     }
   }

@@ -11,7 +11,8 @@ setup_pkasolver(envname = "pka_prediction", force = FALSE)
 Defaults to \code{"pka_prediction"}.}
 
 \item{force}{If `TRUE`, remove and recreate the environment even if it
-already exists. Defaults to `FALSE`.}
+already exists. Only needed to repair a broken or outdated environment;
+a normal first-time setup does not need it. Defaults to `FALSE`.}
 }
 \value{
 Invisibly, the name of the conda environment.
