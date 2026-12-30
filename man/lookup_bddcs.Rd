@@ -7,11 +7,23 @@
 lookup_bddcs(name)
 }
 \arguments{
-\item{name}{A drug name to look up. Matching is case insensitive and
-exact  against the reference table's generic names. Some
-reference entries list two synonyms joined by `"; "` (e.g.
-`"Acetaminophen; Paracetamol"`)  these are matched if `name` equals
-either half.}
+\item{name}{A drug name to look up. Matching is case-insensitive and
+  works in two steps:
+\enumerate{
+  \item An exact match against the reference table's generic names. Some
+    reference entries list two synonyms joined by `"; "` (e.g.
+    `"Acetaminophen; Paracetamol"`) , these are matched if `name` equals
+    either half.
+  \item If there is no exact match, a partial match: reference names that
+    contain `name` as whole word(s), such as `"Sertraline"` matching
+    `"Sertraline Hydrochloride"`. The class is used only if every
+    matching entry has the same class. If matching entries disagree
+    (e.g. `"Morphine"` matches both morphine hydrochloride and morphine
+    6-glucuronide), the result is `NA` and the class is never guessed.
+}
+Names shorter than 4 characters, and names made only of common salt or
+form words (`"hydrochloride"`, `"sodium"`, `"acid"`, ...), are never
+matched partially.}
 }
 \value{
 An integer BDDCS class (1-4), or:
@@ -19,10 +31,10 @@ An integer BDDCS class (1-4), or:
   \item `0` if the drug is present in the reference table but the
     original source left it unclassified (11 drugs fall in this
     category, e.g. Amphetamine, Vitamin C)
-  \item `NA` if the name has no match in the reference table at all ,
-    this includes drugs known only by an alternate name not listed as
-    a synonym, which should be
-    entered manually
+  \item `NA` if the name has no match in the reference table at all,
+    or only an ambiguous partial match , this includes drugs known
+    only by an alternate name not listed as a synonym (e.g.
+    "Alphamethyldopa" for Methyldopa), which should be entered manually
 }
 }
 \description{
@@ -34,8 +46,9 @@ drugs.
 }
 \examples{
 \dontrun{
-lookup_bddcs("Aspirin")        # matches via the "Acetylsalicylic
-                                # Acid; Aspirin" synonym entry
-lookup_bddcs("Methyldopa")     # exact match, class 3
+lookup_bddcs("Aspirin")        # exact match
+lookup_bddcs("Abacavir")       # partial match to "Abacavir Sulfate"
+lookup_bddcs("Morphine")       # NA: matching entries have different classes
+lookup_bddcs("Alphamethyldopa") # NA : not a listed synonym
 }
 }
