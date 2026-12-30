@@ -4,11 +4,16 @@
 \alias{extract_mp_features}
 \title{Extract all M/P prediction features for a drug}
 \usage{
-extract_mp_features(input, pH = 7.4)
+extract_mp_features(input, smiles = NULL, pH = 7.4)
 }
 \arguments{
 \item{input}{A drug name (e.g. `"caffeine"`) or CAS number (e.g.
 `"58-08-2"`).}
+
+\item{smiles}{Optional. A SMILES string for the drug. It is used only when
+`input` is not found in ChEMBL or PubChem: the structure based values
+(physical properties, pKa, LogD, fraction neutral) are then computed
+from this structure. If the drug is found, `smiles` is ignored.}
 
 \item{pH}{The pH to use for LogD/fraction-neutral calculations.
 Defaults to `7.4` (physiological plasma pH).}
@@ -28,6 +33,15 @@ used to train the M/P prediction model. Review the returned table and
 manually correct any value before passing it to `predict_mp()`.
 }
 \details{
+If the drug is in neither ChEMBL nor PubChem, the function does not stop.
+It returns the usual table with the drug name filled in and every other
+value `NA`, plus a note that the values must be entered by hand. Supply
+`smiles` to have the structure-based values computed instead.
+
+If several Fu values are found, the median is filled in and all the values
+are listed in the review notes; replace `Fu` in the table with any of them
+if you prefer.
+
 Known gaps in the current implementation:
 \itemize{
   \item Salt/hydrate stripping is not yet applied to compounds resolved

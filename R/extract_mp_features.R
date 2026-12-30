@@ -9,6 +9,10 @@
 #'
 #' @param input A drug name (e.g. `"caffeine"`) or CAS number (e.g.
 #'   `"58-08-2"`).
+#' @param smiles Optional. A SMILES string for the drug. It is used only when
+#'   `input` is not found in ChEMBL or PubChem: the structure based values
+#'   (physical properties, pKa, LogD, fraction neutral) are then computed
+#'   from this structure. If the drug is found, `smiles` is ignored.
 #' @param pH The pH to use for LogD/fraction-neutral calculations.
 #'   Defaults to `7.4` (physiological plasma pH).
 #'
@@ -18,6 +22,15 @@
 #'   came from) is attached as attributes, viewable via `attributes()`.
 #'
 #' @details
+#' If the drug is in neither ChEMBL nor PubChem, the function does not stop.
+#' It returns the usual table with the drug name filled in and every other
+#' value `NA`, plus a note that the values must be entered by hand. Supply
+#' `smiles` to have the structure-based values computed instead.
+#'
+#' If several Fu values are found, the median is filled in and all the values
+#' are listed in the review notes; replace `Fu` in the table with any of them
+#' if you prefer.
+#'
 #' Known gaps in the current implementation:
 #' \itemize{
 #'   \item Salt/hydrate stripping is not yet applied to compounds resolved
@@ -38,10 +51,31 @@
 #' features <- extract_mp_features("caffeine")
 #' features
 #' }
-extract_mp_features <- function(input, pH = 7.4) {
+extract_mp_features <- function(input, smiles = NULL, pH = 7.4) {
+
+  if (!is.null(smiles) &&
+      !(is.character(smiles) && length(smiles) == 1 && !is.na(smiles) &&
+        nzchar(trimws(smiles)))) {
+    stop("`smiles` must be a single non-empty character string.", call. = FALSE)
+  }
 
   message("Step 1/7: Resolving compound...")
-  resolved <- resolve_compound(input)
+  resolved <- tryCatch(
+    resolve_compound(input),
+    mp_compound_not_found = function(cond) cond
+  )
+
+  if (inherits(resolved, "mp_compound_not_found")) {
+    if (is.null(smiles)) {
+      return(not_found_table(input))
+    }
+    message("'", input, "' was not found in ChEMBL or PubChem. ",
+            "Using the SMILES you supplied.")
+    resolved <- resolved_from_smiles(input, trimws(smiles))
+  } else if (!is.null(smiles)) {
+    message("Note: `smiles` was ignored because '", input,
+            "' was found in ", if (identical(resolved$source, "chembl")) "ChEMBL" else "PubChem", ".")
+  }
 
   message("Step 2/7: Extracting physical properties...")
   props <- extract_physical_properties(resolved)
@@ -112,6 +146,14 @@ summarize_review_flags <- function(resolved, props, pka_result, fu_result,
     ))
   }
 
+  if (identical(resolved$source, "user_smiles")) {
+    flags <- c(flags, paste0(
+      "'", resolved$matched_name, "' was not found in ChEMBL or PubChem, so the ",
+      "structure is the SMILES you supplied. Fu could not be looked up, and the ",
+      "CAS number (if any) is only what you typed."
+    ))
+  }
+
   if (is.na(resolved$cas)) {
     flags <- c(flags, "CAS number not found in either ChEMBL or PubChem.")
   }
@@ -145,8 +187,9 @@ summarize_review_flags <- function(resolved, props, pka_result, fu_result,
 
   if (fu_result$n_values > 1) {
     flags <- c(flags, paste0(
-      fu_result$n_values, " Fu values found (median used: ", fu_result$fu_median,
-      "). Use select_fu_value() to choose a specific value instead."
+      fu_result$n_values, " Fu measurements found: ", format_fu_options(fu_result$fu_values),
+      ". The median (", signif(fu_result$fu_median, 3), ") is filled in; set the Fu ",
+      "column to any of these values if you prefer."
     ))
   }
   if (isTRUE(fu_result$flagged)) {
@@ -175,4 +218,86 @@ summarize_review_flags <- function(resolved, props, pka_result, fu_result,
   }
 
   flags
+}
+
+#' List the distinct Fu values found, for the review note
+#'
+#' Internal helper. Shows up to `max_show` distinct values (3 significant
+#' figures, ascending) and says how many more there are.
+#'
+#' @param values Numeric vector of Fu values.
+#' @param max_show Maximum number of values to list.
+#' @return A single string such as `"0.12, 0.15, 0.3"`.
+#' @noRd
+format_fu_options <- function(values, max_show = 10) {
+  v <- sort(unique(signif(values, 3)))
+  txt <- paste(utils::head(v, max_show), collapse = ", ")
+  if (length(v) > max_show) {
+    txt <- paste0(txt, ", ... (", length(v) - max_show, " more)")
+  }
+  txt
+}
+
+#' Resolved-compound list for a drug the user described by SMILES
+#'
+#' Internal helper for the case where `input` is in neither ChEMBL nor
+#' PubChem and the user supplied a structure. Has the same fields as the
+#' result of [resolve_compound()], so the rest of the pipeline is unchanged.
+#' No ChEMBL ID, so Fu is not looked up.
+#'
+#' @param input The name or CAS number the user typed.
+#' @param smiles The SMILES string the user supplied.
+#' @return A list as returned by [resolve_compound()], with
+#'   `source = "user_smiles"`.
+#' @noRd
+resolved_from_smiles <- function(input, smiles) {
+  list(
+    smiles        = smiles,
+    cas           = if (is_cas_number(input)) input else NA_character_,
+    chembl_id     = NA_character_,
+    pubchem_cid   = NA_character_,
+    source        = "user_smiles",
+    matched_name  = input,
+    chembl_status = "no_match"
+  )
+}
+
+#' Empty feature table for a drug that could not be found
+#'
+#' Internal helper. Same columns as the normal feature table, with the drug
+#' name (or CAS number) filled in and everything else `NA`, so the user can
+#' type the values in and pass the table to [predict_mp()].
+#'
+#' @param input The name or CAS number that was not found.
+#' @return A one-row data.frame as built by [build_feature_table()].
+#' @noRd
+not_found_table <- function(input) {
+  resolved <- resolved_from_smiles(input, NA_character_)
+  resolved$source <- "none"
+
+  table <- build_feature_table(
+    resolved = resolved,
+    props = empty_properties(),
+    pka_result = list(
+      pka_acid = NA_real_, pka_base = NA_real_,
+      all_sites = data.frame(kept = logical(0), direction = character(0),
+                             stringsAsFactors = FALSE)
+    ),
+    fu_result = list(
+      fu_median = NA_real_, fu_values = numeric(0), n_values = 0L,
+      source = NA_character_, flagged = FALSE
+    ),
+    drug_type = NA_character_,
+    logd = NA_real_,
+    fraction_neutral = NA_real_,
+    bddcs_class = NA_integer_
+  )
+
+  message("\nReview before using predict_mp()")
+  message("- '", input, "' was not found in ChEMBL or PubChem, so every value is NA. ",
+          "Fill in the table by hand, or run extract_mp_features(\"", input,
+          "\", smiles = \"<SMILES>\") to compute the structure-based values from a structure.")
+  message("\nEdit any value in the table below before using predict_mp().")
+
+  table
 }

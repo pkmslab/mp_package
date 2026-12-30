@@ -28,6 +28,10 @@ A list with components:
 
 Temporary ChEMBL/PubChem failures (timeouts, HTTP 5xx errors) are retried
 up to three times before the next source is tried.
+
+If the compound is in neither database, the function stops with an error
+of class `mp_compound_not_found`. [extract_mp_features()] catches this
+and returns an empty table for the user to fill in.
 }
 \description{
 Looks up a compound by name or CAS registry number, querying ChEMBL first

@@ -66,10 +66,17 @@ predict_mp_full <- function(table) {
   mech <- mechanistic_variables(x)
   x$MuPu <- mech$MuPu
 
+  # With no structural information at all (an empty table), XGBoost would
+  # return a number built entirely from its default branches. Report NA.
+  structure_cols <- c("MW", "LogP", "PSA", "HBD", "HBA")
+  no_structure <- rowSums(!is.na(x[, structure_cols, drop = FALSE])) == 0
+  xgboost_pred <- predict_ml(x)
+  xgboost_pred[no_structure] <- NA_real_
+
   out <- data.frame(
     Drug = if ("Drug" %in% names(table)) as.character(table$Drug) else NA_character_,
     MuPu = mech$MuPu,
-    XGBoost = predict_ml(x),
+    XGBoost = xgboost_pred,
     Phase_Distribution = mp_phase_distribution(x, mech),
     Log_PD = mp_log_pd(x, mech),
     Koshimichi = mp_koshimichi(x, mech),
@@ -301,6 +308,9 @@ build_notes <- function(x, out, bad_fu) {
     if (!is.na(x$Type[i]) && x$Type[i] == "neutral") n <- c(n, "neutral drug: Meskin_Lien has no equation")
     if (any(is.na(x[i, c("MW", "LogP", "PSA", "HBD", "LogD74")]))) {
       n <- c(n, "MW/LogP/PSA/HBD/LogD74 missing: some methods not computed")
+    }
+    if (all(is.na(x[i, c("MW", "LogP", "PSA", "HBD", "HBA")]))) {
+      n <- c(n, "no structural properties: XGBoost not computed")
     }
     if (is.na(x$BDDCS[i])) n <- c(n, "BDDCS class unknown (XGBoost uses its default branch)")
     if (length(n) == 0) NA_character_ else paste(n, collapse = "; ")

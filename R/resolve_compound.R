@@ -26,6 +26,10 @@
 #' Temporary ChEMBL/PubChem failures (timeouts, HTTP 5xx errors) are retried
 #' up to three times before the next source is tried.
 #'
+#' If the compound is in neither database, the function stops with an error
+#' of class `mp_compound_not_found`. [extract_mp_features()] catches this
+#' and returns an empty table for the user to fill in.
+#'
 #' @details
 #' ChEMBL's parent molecule structure is used directly where available,
 #' since ChEMBL already resolves salts/hydrates to a parent compound
@@ -93,10 +97,31 @@ resolve_compound <- function(input) {
     )
   }
 
-  stop(
-    "Could not resolve '", input, "' in either ChEMBL or PubChem. ",
-    "Check spelling, or try the CAS number if you have one.",
-    call. = FALSE
+  stop(compound_not_found_condition(input))
+}
+
+#' Build the error signalled when a compound is in neither ChEMBL nor PubChem
+#'
+#' Internal helper. It is an ordinary error (so `resolve_compound()` still
+#' stops when called on its own), but it carries the class
+#' `mp_compound_not_found`, which lets [extract_mp_features()] tell
+#' "this drug does not exist in either database" apart from every other
+#' failure and answer it with an empty, editable table.
+#'
+#' @param input The name or CAS number that could not be resolved.
+#' @return A condition object to pass to [stop()].
+#' @noRd
+compound_not_found_condition <- function(input) {
+  structure(
+    class = c("mp_compound_not_found", "error", "condition"),
+    list(
+      message = paste0(
+        "Could not resolve '", input, "' in either ChEMBL or PubChem. ",
+        "Check spelling, or try the CAS number if you have one."
+      ),
+      call  = NULL,
+      input = input
+    )
   )
 }
 
