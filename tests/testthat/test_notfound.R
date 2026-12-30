@@ -7,7 +7,6 @@ feature_columns <- c("Drug", "SMILES", "CAS", "ChEMBL_ID", "MW", "LogP", "PSA",
 
 not_found <- function(input) stop(compound_not_found_condition(input))
 
-
 # resolve_compound(): the two kinds of "could not resolve"
 
 test_that("a compound in neither database signals a classed error", {
@@ -37,7 +36,6 @@ test_that("a ChEMBL outage is NOT reported as 'not found'", {
 })
 
 # extract_mp_features(): not found
-
 
 test_that("a drug that is not found gives a one-row table of NAs", {
   testthat::local_mocked_bindings(resolve_compound = not_found)
@@ -82,9 +80,7 @@ test_that("predict_mp() does not invent an XGBoost value for an empty table", {
   expect_match(r$notes, "XGBoost not computed")
 })
 
-
 # extract_mp_features(): the optional smiles argument
-
 
 # Fake pipeline steps. `seen` records what the pKa step was given.
 mock_pipeline <- function(seen) {
@@ -156,14 +152,12 @@ test_that("smiles is ignored when the drug is found", {
 })
 
 test_that("a bad smiles argument is rejected before anything is looked up", {
-  expect_error(extract_mp_features("aspirin", smiles = 5), "single non-empty")
-  expect_error(extract_mp_features("aspirin", smiles = ""), "single non-empty")
-  expect_error(extract_mp_features("aspirin", smiles = c("C", "CC")), "single non-empty")
+  expect_error(extract_mp_features("aspirin", smiles = 5), "character vector")
+  expect_error(extract_mp_features("aspirin", smiles = ""), "non-empty")
+  expect_error(extract_mp_features("aspirin", smiles = c("C", "CC")), "one entry per drug")
 })
 
-
 # Review notes
-
 
 fu_flag_inputs <- function(values) {
   list(
