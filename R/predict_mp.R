@@ -16,7 +16,9 @@
 #'   Needs the columns `MW`, `LogP`, `PSA`, `HBD`, `HBA`, `pKa_acid`,
 #'   `pKa_base`, `Fu`, `Type`, `LogD74` and `BDDCS_class`. Missing values
 #'   (`NA`) are allowed.
-#' @return A data frame with `Drug`, the five predictions and `notes`.
+#' @return A data frame with `Drug`, the five predictions and `notes`. It
+#'   prints rounded to 3 significant figures with the notes listed below the
+#'   table, the stored values are not rounded, and `View()` shows them in full.
 #' @examples
 #' \dontrun{
 #' feats <- extract_mp_features("aspirin")
@@ -25,7 +27,9 @@
 #' @export
 predict_mp <- function(table) {
   full <- predict_mp_full(table)
-  full[, setdiff(names(full), "MuPu"), drop = FALSE]
+  result <- full[, setdiff(names(full), "MuPu"), drop = FALSE]
+  class(result) <- c("mp_predictions", "data.frame")
+  result
 }
 
 #' Same as predict_mp(), but also keeps the intermediate `MuPu` column
