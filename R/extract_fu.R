@@ -17,11 +17,12 @@
 #'   \item{source}{One of `"chembl_fu"`, `"chembl_ppb"`, or `NA` if nothing
 #'     was found.}
 #'   \item{flagged}{`TRUE` if any individual raw value was exactly 0 or 1
-#'     (direct Fu measurements only).}
+#'     (direct Fu measurements only)}
 #' }
 #'
-#' If more than one valid value is found, a message points the user to
-#' [select_fu_value()] to choose a specific value instead of the median.
+#' If more than one valid value is found, the median is returned and a
+#' message lists the values found. All of them are in `fu_values`, and the
+#' `Fu` column of the feature table can be set to any of them.
 #'
 #' @details
 #' Filtering applied to ChEMBL activity records (matches the method used
@@ -84,8 +85,9 @@ extract_fu <- function(chembl_id) {
 
   if (result$n_values > 1) {
     message(
-      result$n_values, " valid Fu values found for this compound. ",
-      "Returning the median. Use select_fu_value() to choose a specific value manually."
+      result$n_values, " valid Fu values found for this compound: ",
+      format_fu_options(result$fu_values), ". Returning the median (",
+      signif(result$fu_median, 3), "); you can use any of these values instead."
     )
   }
 
@@ -94,41 +96,4 @@ extract_fu <- function(chembl_id) {
   }
 
   result
-}
-
-#' Manually select an Fu value from multiple candidates
-#'
-#' Companion helper to [extract_fu()]. When a compound has multiple valid
-#' Fu measurements, use this to pick a specific value (e.g. by index) instead
-#' of relying on the default median.
-#'
-#' @param fu_result The list returned by [extract_fu()].
-#' @param index Optional integer index into `fu_result$fu_values` to select
-#'   directly.
-#' @param value Optional numeric value to select if it exactly matches one of
-#'   `fu_result$fu_values`.
-#'
-#' @return A single numeric Fu value.
-#' @export
-select_fu_value <- function(fu_result, index = NULL, value = NULL) {
-
-  if (is.null(index) && is.null(value)) {
-    stop("Provide either `index` or `value`.", call. = FALSE)
-  }
-
-  candidates <- fu_result$fu_values
-
-  if (!is.null(index)) {
-    if (index < 1 || index > length(candidates)) {
-      stop("`index` is out of range for the available Fu values.", call. = FALSE)
-    }
-    return(candidates[index])
-  }
-
-  match_idx <- which(candidates == value)
-  if (length(match_idx) == 0) {
-    stop("`value` does not match any of the available Fu values.", call. = FALSE)
-  }
-
-  candidates[match_idx[1]]
 }

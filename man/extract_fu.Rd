@@ -21,11 +21,12 @@ A list with components:
   \item{source}{One of `"chembl_fu"`, `"chembl_ppb"`, or `NA` if nothing
     was found.}
   \item{flagged}{`TRUE` if any individual raw value was exactly 0 or 1
-    (direct Fu measurements only).}
+    (direct Fu measurements only)}
 }
 
-If more than one valid value is found, a message points the user to
-[select_fu_value()] to choose a specific value instead of the median.
+If more than one valid value is found, the median is returned and a
+message lists the values found. All of them are in `fu_values`, and the
+`Fu` column of the feature table can be set to any of them.
 }
 \description{
 Queries ChEMBL's activity data for human plasma Fu measurements, falling
