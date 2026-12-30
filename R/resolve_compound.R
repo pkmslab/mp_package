@@ -18,7 +18,13 @@
 #'     database the match came from.}
 #'   \item{matched_name}{The name/identifier as recorded by the source
 #'     database (useful for confirming the right compound was found).}
+#'   \item{chembl_status}{What happened with ChEMBL: `"ok"` (matched),
+#'     `"no_match"` (ChEMBL answered but has no match) or `"unreachable"`
+#'     (ChEMBL did not respond after retries, so PubChem was used instead).}
 #' }
+#'
+#' Temporary ChEMBL/PubChem failures (timeouts, HTTP 5xx errors) are retried
+#' up to three times before the next source is tried.
 #'
 #' @details
 #' ChEMBL's parent molecule structure is used directly where available,
@@ -45,23 +51,46 @@ resolve_compound <- function(input) {
 
   message(
     "Resolving '", input, "' as a ", if (is_cas) "CAS number" else "drug name",
-    "  querying ChEMBL..."
+    " querying ChEMBL..."
   )
 
   result <- if (is_cas) query_chembl_by_cas(input) else query_chembl_by_name(input)
 
+  chembl_status <- "no_match"
+  if (inherits(result, "chembl_unreachable")) {
+    chembl_status <- "unreachable"
+    message(
+      "ChEMBL did not respond (", result$error, " after ", result$attempts,
+      " attempts). Falling back to PubChem..."
+    )
+    result <- NULL
+  }
+
   if (!is.null(result)) {
     message("Match found in ChEMBL: ", result$matched_name)
+    result$chembl_status <- "ok"
     return(fill_cas_via_pubchem(result))
   }
 
-  message("No match in ChEMBL. Falling back to PubChem...")
+  if (chembl_status == "no_match") {
+    message("No match in ChEMBL. Falling back to PubChem...")
+  }
 
   result <- if (is_cas) query_pubchem_by_cas(input) else query_pubchem_by_name(input)
 
   if (!is.null(result)) {
     message("Match found in PubChem: ", result$matched_name)
+    result$chembl_status <- chembl_status
     return(fill_cas_via_pubchem(result))
+  }
+
+  if (chembl_status == "unreachable") {
+    stop(
+      "Could not resolve '", input, "': ChEMBL did not respond and PubChem ",
+      "has no match. ChEMBL may be temporarily unavailable please try again in ",
+      "a few minutes.",
+      call. = FALSE
+    )
   }
 
   stop(

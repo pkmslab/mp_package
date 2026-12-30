@@ -14,7 +14,7 @@ extract_mp_features(input, pH = 7.4)
 Defaults to `7.4` (physiological plasma pH).}
 }
 \value{
-A one-row data.frame -- see [build_feature_table()] for the
+A one-row data.frame please see [build_feature_table()] for the
   full column list. Additional per-step detail (all pKa sites
   considered, all Fu values found, which source each physical property
   came from) is attached as attributes, viewable via `attributes()`.
@@ -23,7 +23,7 @@ A one-row data.frame -- see [build_feature_table()] for the
 The main entry point for feature extraction. Given a drug name or CAS
 number, resolves the compound's structure, extracts physical properties,
 pKa, unbound fraction (Fu), drug type, LogD, and BDDCS classification,
-and returns a single-row, editable feature table -- the same columns
+and returns a single row, editable feature table : the same columns
 used to train the M/P prediction model. Review the returned table and
 manually correct any value before passing it to `predict_mp()`.
 }

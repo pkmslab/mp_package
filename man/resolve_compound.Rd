@@ -21,7 +21,13 @@ A list with components:
     database the match came from.}
   \item{matched_name}{The name/identifier as recorded by the source
     database (useful for confirming the right compound was found).}
+  \item{chembl_status}{What happened with ChEMBL: `"ok"` (matched),
+    `"no_match"` (ChEMBL answered but has no match) or `"unreachable"`
+    (ChEMBL did not respond after retries, so PubChem was used instead).}
 }
+
+Temporary ChEMBL/PubChem failures (timeouts, HTTP 5xx errors) are retried
+up to three times before the next source is tried.
 }
 \description{
 Looks up a compound by name or CAS registry number, querying ChEMBL first

@@ -5,14 +5,51 @@
 #'
 #' @param name A drug name.
 #' @return A list matching the structure documented in [resolve_compound()],
-#'   or `NULL` if no match was found.
+#'   `NULL` if ChEMBL answered and had no match, or a `chembl_unreachable`
+#'   object (see [chembl_unreachable()]) if ChEMBL could not be reached.
 #' @noRd
 query_chembl_by_name <- function(name) {
   url <- paste0(
     "https://www.ebi.ac.uk/chembl/api/data/molecule/search.json?q=",
     utils::URLencode(name, reserved = TRUE)
   )
-  parse_chembl_response(safe_get_json(url), name)
+  chembl_search(url, name)
+}
+
+#' Run a ChEMBL molecule search and tell "no match" apart from "no answer"
+#'
+#' Internal helper shared by the name and CAS queries. Temporary failures
+#' are retried inside [request_json()]; if ChEMBL still cannot answer, the
+#' result is a `chembl_unreachable` object instead of `NULL`, so
+#' [resolve_compound()] can say what happened instead of reporting a false
+#' "no match".
+#'
+#' @param url The search URL.
+#' @param query_input The original search string.
+#' @return As for [query_chembl_by_name()].
+#' @noRd
+chembl_search <- function(url, query_input) {
+  resp <- request_json(url)
+
+  if (!resp$ok) {
+    if (!is.na(resp$status) && resp$status == 404) return(NULL)
+    return(chembl_unreachable(resp))
+  }
+
+  parse_chembl_response(resp$data, query_input)
+}
+
+#' Describe a failed ChEMBL request
+#'
+#' @param resp A failed result from [request_json()].
+#' @return An object of class `chembl_unreachable` with `error`, `status`
+#'   and `attempts`.
+#' @noRd
+chembl_unreachable <- function(resp) {
+  structure(
+    list(error = resp$error, status = resp$status, attempts = resp$attempts),
+    class = "chembl_unreachable"
+  )
 }
 
 #' Query ChEMBL by CAS number
@@ -22,15 +59,14 @@ query_chembl_by_name <- function(name) {
 #' synonym/xref query.
 #'
 #' @param cas A CAS registry number.
-#' @return A list matching the structure documented in [resolve_compound()],
-#'   or `NULL` if no match was found.
+#' @return As for [query_chembl_by_name()].
 #' @noRd
 query_chembl_by_cas <- function(cas) {
   url <- paste0(
     "https://www.ebi.ac.uk/chembl/api/data/molecule/search.json?q=",
     utils::URLencode(cas, reserved = TRUE)
   )
-  parse_chembl_response(safe_get_json(url), cas)
+  chembl_search(url, cas)
 }
 
 #' Parse a ChEMBL molecule search response
@@ -82,9 +118,12 @@ parse_chembl_response <- function(resp, query_input) {
 #' Select the best-matching molecule from a ChEMBL search result list
 #'
 #' Internal helper used by [parse_chembl_response()]. ChEMBL's search
-#' endpoint ranks results by text-search relevance, not exact match. To avoid silently resolving to the wrong
+#' endpoint ranks results by text search relevance, not exact match.
+#' this was found to sometimes rank a related compound (e.g. a metabolite
+#' like "Acetaminophen Glucuronide") above the exact drug being searched
+#' for (e.g. "Acetaminophen"). To avoid silently resolving to the wrong
 #' compound, an exact case insensitive match on `pref_name` is always
-#' preferred over the top-ranked one, when one exists in the result
+#' preferred over the top ranked fuzzy hit, when one exists in the result
 #' set.
 #'
 #' @param molecules The `molecules` list from a ChEMBL search response.
@@ -109,7 +148,7 @@ select_best_chembl_match <- function(molecules, query_input) {
     return(molecules[[exact_idx[1]]])
   }
 
-  molecules[[1]]  # no exact match found; fall back to the top ranked
+  molecules[[1]]  # no exact match found, fall back to the top ranked hit
 }
 
 #' Fetch CAS number via a direct molecule by ID lookup
@@ -158,7 +197,8 @@ extract_cas_from_chembl_synonyms <- function(mol) {
 #' Query ChEMBL for a compound's physical properties by ChEMBL ID
 #'
 #' Internal helper used by [extract_physical_properties()]. Fetches the
-#' molecule record directly by ID and extracts the molecule_properties fields
+#' molecule record directly by ID (not a text search) and extracts the
+#' molecule_properties fields matching the training dataset's columns.
 #'
 #' @param chembl_id A ChEMBL molecule ID.
 #' @return A list with mw, logp, psa, hbd, hba (each numeric or NA).
