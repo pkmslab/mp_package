@@ -8,21 +8,26 @@ extract_mp_features(input, smiles = NULL, pH = 7.4)
 }
 \arguments{
 \item{input}{A drug name (e.g. `"caffeine"`) or CAS number (e.g.
-`"58-08-2"`).}
+`"58-08-2"`), or a character vector of several of them.}
 
-\item{smiles}{Optional. A SMILES string for the drug. It is used only when
-`input` is not found in ChEMBL or PubChem: the structure based values
-(physical properties, pKa, LogD, fraction neutral) are then computed
-from this structure. If the drug is found, `smiles` is ignored.}
+\item{smiles}{Optional. A SMILES string for the drug, or for several drugs
+a character vector with one entry per drug (`NA` for drugs without one).
+It is used only when the matching `input` is not found in ChEMBL or
+PubChem: the structure based values (physical properties, pKa, LogD,
+fraction neutral) are then computed from this structure. If the drug is
+found, its `smiles` entry is ignored.}
 
 \item{pH}{The pH to use for LogD/fraction-neutral calculations.
 Defaults to `7.4` (physiological plasma pH).}
 }
 \value{
-A one-row data.frame please see [build_feature_table()] for the
-  full column list. Additional per-step detail (all pKa sites
-  considered, all Fu values found, which source each physical property
-  came from) is attached as attributes, viewable via `attributes()`.
+A data.frame with one row per drug; see [build_feature_table()] for
+  the full column list. It prints as a compact summary with the review
+  notes underneath. use `View(table)` to see every column in full.
+  Additional per step detail (all pKa sites considered, all Fu values
+  found, which source each physical property came from) is attached as
+  attributes, viewable via `attributes()`. For several drugs this detail
+  is in `attr(table, "details")`, one entry per drug.
 }
 \description{
 The main entry point for feature extraction. Given a drug name or CAS
@@ -38,8 +43,12 @@ It returns the usual table with the drug name filled in and every other
 value `NA`, plus a note that the values must be entered by hand. Supply
 `smiles` to have the structure-based values computed instead.
 
+With several drugs, each one is extracted in turn and a drug that fails
+(for example a network error) gets a row of `NA` values and a note, instead
+of stopping the others. With a single drug, an error stops the function.
+
 If several Fu values are found, the median is filled in and all the values
-are listed in the review notes; replace `Fu` in the table with any of them
+are listed in the review notes,replace `Fu` in the table with any of them
 if you prefer.
 
 Known gaps in the current implementation:
@@ -48,7 +57,7 @@ Known gaps in the current implementation:
     via PubChem (ChEMBL's own search already tends to return parent
     structures in practice, but this has not been independently
     verified for every case).
-  \item Fu extraction requires a ChEMBL ID; compounds resolved only via
+  \item Fu extraction requires a ChEMBL ID, compounds resolved only via
     PubChem will have `Fu = NA`.
   \item pKa setup ([setup_pkasolver()]) must be run once per machine
     before this function can extract pKa.

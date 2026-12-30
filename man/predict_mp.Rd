@@ -13,7 +13,9 @@ Needs the columns `MW`, `LogP`, `PSA`, `HBD`, `HBA`, `pKa_acid`,
 (`NA`) are allowed.}
 }
 \value{
-A data frame with `Drug`, the five predictions and `notes`.
+A data frame with `Drug`, the five predictions and `notes`. It
+  prints rounded to 3 significant figures with the notes listed below the
+  table, the stored values are not rounded, and `View()` shows them in full.
 }
 \description{
 Takes the feature table from [extract_mp_features()] (after any manual
