@@ -23,7 +23,7 @@ Defaults to `7.4` (physiological plasma pH).}
 \value{
 A data.frame with one row per drug; see [build_feature_table()] for
   the full column list. It prints as a compact summary with the review
-  notes underneath. use `View(table)` to see every column in full.
+  notes underneath, use `View(table)` to see every column in full.
   Additional per step detail (all pKa sites considered, all Fu values
   found, which source each physical property came from) is attached as
   attributes, viewable via `attributes()`. For several drugs this detail
@@ -48,7 +48,7 @@ With several drugs, each one is extracted in turn and a drug that fails
 of stopping the others. With a single drug, an error stops the function.
 
 If several Fu values are found, the median is filled in and all the values
-are listed in the review notes,replace `Fu` in the table with any of them
+are listed in the review notes, replace `Fu` in the table with any of them
 if you prefer.
 
 Known gaps in the current implementation:

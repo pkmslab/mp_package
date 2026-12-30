@@ -10,7 +10,9 @@ predict_mp(table)
 \item{table}{A data frame from [extract_mp_features()], one row per drug.
 Needs the columns `MW`, `LogP`, `PSA`, `HBD`, `HBA`, `pKa_acid`,
 `pKa_base`, `Fu`, `Type`, `LogD74` and `BDDCS_class`. Missing values
-(`NA`) are allowed.}
+(`NA`) are allowed. If `LogP` or a pKa value was edited, `Type`,
+`Fraction_neutral` and `LogD74` are recalculated first (see
+[refresh_features()]) and a note is added, a value typed by hand is kept.}
 }
 \value{
 A data frame with `Drug`, the five predictions and `notes`. It

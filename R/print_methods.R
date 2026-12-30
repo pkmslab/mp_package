@@ -13,10 +13,13 @@
 #'
 #' @param table A data frame of features.
 #' @param flags A character vector of review notes (recycled to every row).
+#' @param pH The pH the calculated columns were made at, remembered together
+#'   with the original LogP and pKa values (see `refresh-features.R`).
 #' @return `table`, with class `c("mp_features", "data.frame")`.
 #' @noRd
-as_mp_features <- function(table, flags = character(0)) {
+as_mp_features <- function(table, flags = character(0), pH = 7.4) {
   attr(table, "review_flags") <- rep(list(flags), nrow(table))
+  attr(table, "original_values") <- snapshot_original_values(table, pH)
   class(table) <- c("mp_features", setdiff(class(table), "mp_features"))
   table
 }
@@ -30,11 +33,11 @@ FEATURE_PRINT_COLUMNS <- c("Drug", "SMILES", "CAS", "ChEMBL_ID", "MW", "LogP",
 #'
 #' One drug is shown as labelled groups, several drugs as a compact table
 #' (without the long SMILES, CAS and ChEMBL ID columns), each followed by its
-#' review notes. If columns have been removed, the plain data frame printing
+#' review notes. If columns have been removed, the plain data-frame printing
 #' is used instead. Use `View(table)` for the full table.
 #'
 #' @param x A table from [extract_mp_features()].
-#' @param ... Passed on to the plain data-frame printing when it is used.
+#' @param ... Passed on to the plain dataframe printing when it is used.
 #' @return `x`, invisibly.
 #' @noRd
 #' @export
@@ -43,13 +46,30 @@ print.mp_features <- function(x, ...) {
     return(NextMethod())
   }
 
-  flags <- attr(x, "review_flags")
+  flags <- add_pending_notes(x, attr(x, "review_flags"))
   if (nrow(x) == 1) {
     print_features_single(x, if (is.null(flags)) NULL else flags[[1]])
   } else {
     print_features_many(x, flags)
   }
   invisible(x)
+}
+
+#' Add notes about edits that have not been applied to the table yet
+#'
+#' If LogP or a pKa was edited, the printed table still shows the old
+#' calculated values. Say so, and say where the update happens.
+#' @noRd
+add_pending_notes <- function(x, flags) {
+  pending <- derive_updates(x)$notes
+  if (all(lengths(pending) == 0)) return(flags)
+  if (is.null(flags) || length(flags) != nrow(x)) flags <- rep(list(character(0)), nrow(x))
+  for (i in seq_len(nrow(x))) {
+    if (length(pending[[i]]) == 0) next
+    flags[[i]] <- c(flags[[i]], pending[[i]],
+                    "The table above still shows the old values. predict_mp() applies this update; table <- refresh_features(table) applies it to the table.")
+  }
+  flags
 }
 
 print_features_single <- function(x, flags) {
@@ -145,7 +165,6 @@ shorten_text <- function(x, width) {
 
 
 # Predictions
-
 
 PREDICTION_COLUMNS <- c("XGBoost", "Phase_Distribution", "Log_PD",
                         "Koshimichi", "Meskin_Lien")

@@ -20,7 +20,7 @@
 #'
 #' @return A data.frame with one row per drug; see [build_feature_table()] for
 #'   the full column list. It prints as a compact summary with the review
-#'   notes underneath. use `View(table)` to see every column in full.
+#'   notes underneath, use `View(table)` to see every column in full.
 #'   Additional per step detail (all pKa sites considered, all Fu values
 #'   found, which source each physical property came from) is attached as
 #'   attributes, viewable via `attributes()`. For several drugs this detail
@@ -37,7 +37,7 @@
 #' of stopping the others. With a single drug, an error stops the function.
 #'
 #' If several Fu values are found, the median is filled in and all the values
-#' are listed in the review notes,replace `Fu` in the table with any of them
+#' are listed in the review notes, replace `Fu` in the table with any of them
 #' if you prefer.
 #'
 #' Known gaps in the current implementation:
@@ -70,7 +70,7 @@ extract_mp_features <- function(input, smiles = NULL, pH = 7.4) {
     return(extract_one_drug(input, smiles[1], pH))
   }
 
-  # Several drugs: one progress line each and a failing drug gets an NA row.
+  # Several drugs: one progress line each, a failing drug gets an NA row.
   n <- length(input)
   tables <- vector("list", n)
   failed <- character(0)
@@ -176,7 +176,7 @@ extract_one_drug <- function(input, smiles = NA_character_, pH = 7.4) {
   }
 
   message("\nEdit any value in the table below before using predict_mp().")
-  as_mp_features(table, flags)
+  as_mp_features(table, flags, pH = pH)
 }
 
 #' Build a consolidated list of review flags for a feature extraction run
@@ -294,7 +294,7 @@ format_fu_options <- function(values, max_show = 10) {
   txt
 }
 
-#' Resolved-compound list for a drug the user described by SMILES
+#' Resolved compound list for a drug the user described by SMILES
 #'
 #' Internal helper for the case where `input` is in neither ChEMBL nor
 #' PubChem and the user supplied a structure. Has the same fields as the
@@ -325,7 +325,7 @@ resolved_from_smiles <- function(input, smiles) {
 #' type the values in and pass the table to [predict_mp()]. Silent.
 #'
 #' @param input The name or CAS number.
-#' @return A one-row data.frame as built by [build_feature_table()].
+#' @return A one row data.frame as built by [build_feature_table()].
 #' @noRd
 empty_feature_table <- function(input) {
   resolved <- resolved_from_smiles(input, NA_character_)
@@ -361,7 +361,7 @@ not_found_table <- function(input) {
   note <- paste0(
     "'", input, "' was not found in ChEMBL or PubChem, so every value is NA. ",
     "Fill in the table by hand, or run extract_mp_features(\"", input,
-    "\", smiles = \"<SMILES>\") to compute the structure-based values from a structure."
+    "\", smiles = \"<SMILES>\") to compute the structure based values from a structure."
   )
 
   message("\nReview before using predict_mp()")
@@ -394,7 +394,7 @@ failed_table <- function(input, msg) {
 #' @return One `mp_features` table with a row per input table.
 #' @noRd
 combine_feature_tables <- function(tables) {
-  skip <- c("names", "row.names", "class", "review_flags")
+  skip <- c("names", "row.names", "class", "review_flags", "original_values")
   detail_of <- function(t) attributes(t)[setdiff(names(attributes(t)), skip)]
 
   details <- lapply(tables, detail_of)
@@ -414,6 +414,12 @@ combine_feature_tables <- function(tables) {
 
   combined <- as_mp_features(combined, character(0))
   attr(combined, "review_flags") <- flags
+  snaps <- lapply(tables, attr, "original_values")
+  if (!any(vapply(snaps, is.null, logical(1)))) {
+    snaps <- do.call(rbind, snaps)
+    rownames(snaps) <- NULL
+    attr(combined, "original_values") <- snaps
+  }
   attr(combined, "details") <- stats::setNames(details, combined$Drug)
   combined
 }

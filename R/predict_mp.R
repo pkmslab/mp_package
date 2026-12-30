@@ -15,7 +15,9 @@
 #' @param table A data frame from [extract_mp_features()], one row per drug.
 #'   Needs the columns `MW`, `LogP`, `PSA`, `HBD`, `HBA`, `pKa_acid`,
 #'   `pKa_base`, `Fu`, `Type`, `LogD74` and `BDDCS_class`. Missing values
-#'   (`NA`) are allowed.
+#'   (`NA`) are allowed. If `LogP` or a pKa value was edited, `Type`,
+#'   `Fraction_neutral` and `LogD74` are recalculated first (see
+#'   [refresh_features()]) and a note is added, a value typed by hand is kept.
 #' @return A data frame with `Drug`, the five predictions and `notes`. It
 #'   prints rounded to 3 significant figures with the notes listed below the
 #'   table, the stored values are not rounded, and `View()` shows them in full.
@@ -51,6 +53,11 @@ predict_mp_full <- function(table) {
     stop("`table` is missing column(s): ", paste(missing_cols, collapse = ", "),
          ". Use the output of extract_mp_features().", call. = FALSE)
   }
+
+  # LogP or a pKa edited since the table was created: bring LogD74, Type and
+  # Fraction_neutral up to date (and say so in `notes`).
+  derived <- derive_updates(table)
+  table <- derived$table
 
   num <- function(x) suppressWarnings(as.numeric(x))
   x <- data.frame(
@@ -88,6 +95,10 @@ predict_mp_full <- function(table) {
     stringsAsFactors = FALSE
   )
   out$notes <- build_notes(x, out, bad_fu)
+  edit_notes <- vapply(derived$notes, paste, character(1), collapse = " ")
+  has_edit <- nzchar(edit_notes)
+  out$notes[has_edit] <- ifelse(is.na(out$notes[has_edit]), edit_notes[has_edit],
+                                paste(out$notes[has_edit], edit_notes[has_edit], sep = "; "))
   rownames(out) <- NULL
   out
 }
