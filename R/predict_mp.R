@@ -78,7 +78,7 @@ predict_mp_full <- function(table) {
   x$MuPu <- mech$MuPu
 
   # With no structural information at all (an empty table), XGBoost would
-  # return a number built entirely from its default branches. Report NA.
+  # return a number built entirely from default branches. Report NA.
   structure_cols <- c("MW", "LogP", "PSA", "HBD", "HBA")
   no_structure <- rowSums(!is.na(x[, structure_cols, drop = FALSE])) == 0
   xgboost_pred <- predict_ml(x)
@@ -260,29 +260,32 @@ mp_meskin_lien <- function(x) {
 # MACHINE LEARNING MODEL
 
 
-ML_FEATURES <- c("MW", "PSA", "HBD", "HBA", "LogP", "Fu", "pKa_acid", "pKa_base",
-                 "MuPu", "LogD74", "BDDCS_1", "BDDCS_2", "BDDCS_3", "BDDCS_4",
-                 "ion_class_neutral", "ion_class_acid", "ion_class_base",
-                 "ion_class_ampholyte")
+# The 12 columns the model was trained on, in its order. The names and the
+# order must match the model file exactly. you can check with
+# `xgboost::xgb.importance(model = load_ml_model())` or `model$feature_names`
+# after replacing the model.
+ML_FEATURES <- c("MW", "PSA", "Fu", "pKa_acid", "pKa_base", "MuPu", "LogD74",
+                 "BDDCS_1", "BDDCS_2", "BDDCS_3", "BDDCS_4", "BDDCS_NA")
 
-#' Build the 18-column design matrix in the exact order the model was
-#' trained on. Unknown BDDCS / ion class is left NA (XGBoost sends it down
-#' its default branch) rather than filled with zeros, which would claim a
-#' class that was never established.
+#' Build the design matrix in the exact order the model was trained on.
+#'
+#' BDDCS is one hot encoded with an explicit "not available" column, as in
+#' training: a known class sets one of BDDCS_1 to BDDCS_4 to 1, and an unknown
+#' class sets BDDCS_NA to 1 (and the other four to 0). Missing numeric values
+#' stay NA and go down XGBoost's default branch.
 #' @noRd
 ml_design_matrix <- function(x) {
+  known <- !is.na(x$BDDCS)
   m <- cbind(
-    MW = x$MW, PSA = x$PSA, HBD = x$HBD, HBA = x$HBA, LogP = x$LogP,
-    Fu = x$Fu, pKa_acid = x$pKa_acid, pKa_base = x$pKa_base,
+    MW = x$MW, PSA = x$PSA, Fu = x$Fu,
+    pKa_acid = x$pKa_acid, pKa_base = x$pKa_base,
     MuPu = x$MuPu, LogD74 = x$LogD74,
-    BDDCS_1 = as.numeric(x$BDDCS == 1), BDDCS_2 = as.numeric(x$BDDCS == 2),
-    BDDCS_3 = as.numeric(x$BDDCS == 3), BDDCS_4 = as.numeric(x$BDDCS == 4),
-    ion_class_neutral   = as.numeric(x$Type == "neutral"),
-    ion_class_acid      = as.numeric(x$Type == "acid"),
-    ion_class_base      = as.numeric(x$Type == "base"),
-    ion_class_ampholyte = as.numeric(x$Type == "ampholyte")
+    BDDCS_1 = as.numeric(known & x$BDDCS %in% 1),
+    BDDCS_2 = as.numeric(known & x$BDDCS %in% 2),
+    BDDCS_3 = as.numeric(known & x$BDDCS %in% 3),
+    BDDCS_4 = as.numeric(known & x$BDDCS %in% 4),
+    BDDCS_NA = as.numeric(!known)
   )
-  # `==` on NA gives NA, which is what we want for unknown classes
   m[, ML_FEATURES, drop = FALSE]
 }
 
@@ -327,7 +330,7 @@ build_notes <- function(x, out, bad_fu) {
     if (all(is.na(x[i, c("MW", "LogP", "PSA", "HBD", "HBA")]))) {
       n <- c(n, "no structural properties: XGBoost not computed")
     }
-    if (is.na(x$BDDCS[i])) n <- c(n, "BDDCS class unknown (XGBoost uses its default branch)")
+    if (is.na(x$BDDCS[i])) n <- c(n, "BDDCS class unknown (XGBoost uses its 'not available' category)")
     if (length(n) == 0) NA_character_ else paste(n, collapse = "; ")
   }, character(1))
 }

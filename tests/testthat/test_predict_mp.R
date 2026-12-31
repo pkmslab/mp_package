@@ -57,9 +57,9 @@ test_that("Meskin & Lien ampholyte rules (type 1 and type 2)", {
 
 test_that("XGBoost model returns the expected values", {
   skip_if_not_installed("xgboost")
-  # raw model output -1.38995 / -0.04124; scale set by ML_TARGET_SCALE
-  expect_equal(predict_mp(acid)$XGBoost, back_transform_ml(-1.38995), tolerance = 1e-3)
-  expect_equal(predict_mp(neutral)$XGBoost, back_transform_ml(-0.04124), tolerance = 1e-3)
+  # raw model output -1.39569 / -0.05811 (tests/reference/mp_reference.py); scale set by ML_TARGET_SCALE
+  expect_equal(predict_mp(acid)$XGBoost, back_transform_ml(-1.39569), tolerance = 1e-3)
+  expect_equal(predict_mp(neutral)$XGBoost, back_transform_ml(-0.05811), tolerance = 1e-3)
 })
 
 test_that("missing Fu leaves Fu-dependent methods NA but not Meskin & Lien", {
@@ -91,4 +91,19 @@ test_that("Type labels and BDDCS formats are normalised", {
   expect_equal(normalise_ion_class(NA, 4, NA), "acid")
   expect_true(is.na(normalise_ion_class(NA, NA, NA)))
   expect_equal(parse_bddcs(c("2", "Class 3", 4, NA, "n/a")), c(2L, 3L, 4L, NA, NA))
+})
+
+test_that("the model's input columns are the ones ml_design_matrix() builds", {
+  skip_if_not_installed("xgboost")
+  # the names stored in final_MP_model.json, in the model's order
+  model_features <- c("MW", "PSA", "Fu", "pKa_acid", "pKa_base", "MuPu", "LogD74",
+                      "BDDCS_1", "BDDCS_2", "BDDCS_3", "BDDCS_4", "BDDCS_NA")
+  expect_equal(ML_FEATURES, model_features)
+
+  x <- data.frame(MW = 300, PSA = 40, Fu = 0.2, pKa_acid = NA_real_, pKa_base = 9,
+                  MuPu = 0.5, LogD74 = 1, BDDCS = c(3, NA))
+  m <- ml_design_matrix(x)
+  expect_equal(colnames(m), model_features)
+  expect_equal(unname(m[1, c("BDDCS_1", "BDDCS_2", "BDDCS_3", "BDDCS_4", "BDDCS_NA")]), c(0, 0, 1, 0, 0))
+  expect_equal(unname(m[2, c("BDDCS_1", "BDDCS_2", "BDDCS_3", "BDDCS_4", "BDDCS_NA")]), c(0, 0, 0, 0, 1))
 })
