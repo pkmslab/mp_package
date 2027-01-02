@@ -2,7 +2,11 @@ Package: mp.predict
 Type: Package
 Title: Predict Milk-to-Plasma Ratios for Drugs
 Version: 0.1.0
-Authors@R: c( person("Anil", "Maharaj",
+Authors@R: c( person("Claire", "Hung",
+    email = "chung04@student.ubc.ca",
+    role = c("aut")
+    ),
+person("Anil", "Maharaj",
     email = "anil.maharaj@ubc.ca",
     role = c("aut")
     ),
@@ -21,7 +25,7 @@ Imports:
     httr,
     jsonlite,
     utils,
-    xgboost
+    xgboost (== 3.2.1.1)
 RoxygenNote: 7.3.3
 Suggests:
     testthat (>= 3.0.0)
