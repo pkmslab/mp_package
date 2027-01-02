@@ -6,7 +6,7 @@ Authors@R: c( person("Claire", "Hung",
     email = "chung04@student.ubc.ca",
     role = c("aut")
     ),
-person("Anil", "Maharaj",
+    person("Anil", "Maharaj",
     email = "anil.maharaj@ubc.ca",
     role = c("aut")
     ),
